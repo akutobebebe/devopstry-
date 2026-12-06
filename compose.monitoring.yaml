@@ -1,0 +1,29 @@
+services:
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - prometheus-data:/prometheus
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  grafana:
+    image: grafana/grafana:13.3.2
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:latest
+    network_mode: host
+    pid: host
+    volumes:
+      - /:/host:ro,rslave
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=172.18.0.1:9100
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  default:
+    name: playground-monitoring
+    external: true
