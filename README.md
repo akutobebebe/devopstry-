@@ -1,64 +1,107 @@
-# DevOps Playground
+<p align="center">
+  <img src="docs/tempo.gif" width="100%" alt="Шахова партія біля вікна у світлі заходу сонця">
+</p>
 
-Навчальний проєкт, який демонструє шлях невеликого HTTP-сервісу від локального запуску до EC2 в AWS. Репозиторій містить Python-застосунок, Docker-конфігурацію, перевірки в GitHub Actions, інфраструктуру в Terraform і скрипти автоматичного оновлення контейнера на сервері.
+<h1 align="center">♞ Tempo</h1>
+<p align="center"><strong>Тренажер шахових дебютів українською</strong><br>
+Шість ліній · Дві сторони · 36 ходів, які варто зрозуміти</p>
 
-## Як це працює
+<p align="center">
+  <a href="#play">Як грати</a> ·
+  <a href="#start">Запуск</a> ·
+  <a href="#lab">DevOps Lab</a> ·
+  <a href="#aws">AWS</a>
+</p>
 
-```text
-Локальний комп’ютер: app.py → git push → GitHub
-                       ├─ GitHub Actions: тести + перевірка Docker build
-                       └─ EC2: systemd timer → перевірка нового коміту
-                                              → git pull → Docker build/run
-                                              → перевірка /health
-```
+<a id="play"></a>
 
-GitHub Actions **перевіряє** код. Деплой виконує **EC2**: приблизно раз на хвилину вона шукає новий коміт у публічному репозиторії. Автоматичне оновлення працює, коли EC2 запущена. Після запуску зупиненої EC2 таймер знову перевіряє GitHub. CI і деплой тут незалежні: успішний деплой не чекає на результат GitHub Actions.
+## Перша партія
 
-## Застосунок
+<img src="docs/italian.gif" align="right" width="32%" alt="Анімація всіх ходів Італійської партії з тренажера">
 
-Сервіс використовує стандартну бібліотеку Python і слухає порт `8080`.
+Вибери **Італійську партію** й зіграй `e4`. Після відповіді `…e5` виведи коня на `f3`. Коли чорні захистять пішака конем на `c6`, спробуй знайти поле, з якого твій слон атакуватиме `f7`.
 
-| Адреса | Відповідь |
+- **Вивчення** показує хід і пояснює ідею. Кнопка «Підказка» малює стрілку.
+- **Практика** приховує відповідь. Переміщуй фігури мишкою або вибери по черзі два поля.
+- **Прогрес** рахує завершені лінії та проходження практики без помилок і підказок. Результати зберігаються в цьому браузері.
+
+<br clear="right">
+
+## Бібліотека
+
+| За білих | За чорних |
 | --- | --- |
-| `/` | Сторінка з кнопкою перевірки. Вона викликає `/health` і пише HTTP-статус у консоль браузера. |
-| `/health` | JSON `{"status": "ok"}` і HTTP 200. |
-| `/info` | JSON зі значенням `APP_ENV`; за замовчуванням `local`. |
+| ![Рим](web/public/scene0.webp) **Італійська партія** · Слон на c4 і тиск на f7 | ![Сицилія](web/public/scene3.webp) **Сицилійський захист** · Контроль d4 з флангу |
+| ![Гранада](web/public/scene1.webp) **Іспанська партія** · Напад на захисника e5 | ![Париж](web/public/scene4.webp) **Французький захист** · Підрив центру ходом c5 |
+| ![Единбург](web/public/scene2.webp) **Шотландська партія** · Ранній прорив d4 | ![Відень](web/public/scene5.webp) **Захист Каро-Канн** · Розвиток слона перед ходом e6 |
 
-### Локальний запуск
+У кожному дебюті є одна навчальна лінія з шістьма ходами гравця. Суперник відповідає за сценарієм. Якщо зіграєш інше легальне продовження, тренажер запропонує повернутися до лінії.
 
-Потрібен Python 3.9+. Команди виконуються з кореня репозиторію:
+<a id="start"></a>
 
-```bash
-python3 app.py
-```
+## Швидкий старт
 
-В іншому терміналі:
-
-```bash
-curl http://localhost:8080/health
-python3 -m unittest discover -s tests -v
-```
-
-Приклад зміни порту й назви середовища:
-
-```bash
-PORT=9000 APP_ENV=dev python3 app.py
-```
-
-### Запуск у Docker
-
-```bash
-docker build -t devops-playground .
-docker run --rm -p 8080:8080 devops-playground
-```
-
-Або через Compose:
+З кореня репозиторію виконай одну команду з установленим Docker Compose.
 
 ```bash
 docker compose up --build
 ```
 
-Після запуску сторінка доступна за адресою `http://localhost:8080/`. Compose передає `APP_ENV=dev`; Docker-команда вище залишає стандартне `local`.
+Відкрий [тренажер на localhost](http://localhost:8080/). Під час збірки Node.js тестує дебюти й збирає React. У фінальному образі Python віддає готові файли та обслуговує `/health` і `/info`.
+
+<details>
+<summary><strong>Локальний запуск із Node.js 22 та Python 3.13</strong></summary>
+
+```bash
+npm --prefix web ci
+npm --prefix web run build
+python3 app.py
+```
+
+Після змін у `web/src` або `web/public` знову запусти збірку й онови сторінку. Порт і середовище можна задати через `PORT=9000 APP_ENV=dev python3 app.py`.
+
+</details>
+
+<details>
+<summary><strong>Тести та перевірка сервера</strong></summary>
+
+Після локальної збірки запусти тести. Для двох останніх команд сервер має працювати.
+
+```bash
+npm --prefix web test
+python3 -m unittest discover -s tests -v
+curl -fsS http://localhost:8080/health
+curl -fsS http://localhost:8080/info
+```
+
+</details>
+
+<a id="lab"></a>
+
+## DevOps Lab
+
+**Frontend** · [React](web/src/App.jsx) керує уроками й прогресом. [Дошка](web/src/Board.jsx) обробляє кліки та перетягування. [Лінії дебютів](web/src/openings.js) записані в шаховій нотації, а chess.js перевіряє ходи. [Ліцензії та автори](web/public/credits.txt).
+
+**Backend** · [Python](app.py) слухає порт `8080`. Запит `GET /health` повертає `{"status": "ok"}`. Запит `GET /info` показує значення `APP_ENV`, за замовчуванням `local`.
+
+**CI** · [GitHub Actions](.github/workflows/ci.yml) перевіряє React, Python і Docker build на push та pull request. Після успішної перевірки push у `main` публікує образ у GHCR із тегом коміту.
+
+**CD на EC2** · Таймер systemd перевіряє `main` приблизно щохвилини, поки EC2 працює. Скрипт збирає образ на сервері та перезапускає Docker-контейнер `devops-app` незалежно від результату GitHub Actions.
+
+**Kubernetes** · [Deployment](k8s/deployment.yaml) фіксує версію за SHA. Щоб побачити новий сайт у k3s, дочекайся публікації образу в GHCR, онови тег `image` у маніфесті й застосуй його на EC2 з кореня репозиторію.
+
+```bash
+sudo kubectl apply -f k8s/deployment.yaml
+sudo kubectl rollout status deployment/playground
+sudo kubectl get pods -l app=playground
+```
+
+**Моніторинг** · [Окремий Compose](compose.monitoring.yaml) запускає Grafana, Prometheus і Node Exporter. Цей стек має власні налаштування мережі та томів. Для тренування в браузері достатньо сервісу `app`.
+
+<a id="aws"></a>
+
+<details>
+<summary><strong>AWS · Terraform, EC2 і systemd</strong></summary>
 
 ## AWS-інфраструктура
 
@@ -82,14 +125,14 @@ terraform plan
 
 Поточні systemd-файли розраховані на розташування репозиторію `/home/ssm-user/devops` і користувача `ssm-user`. Для іншого шляху або користувача потрібно змінити `WorkingDirectory`, `ExecStart` і `User` у service-файлі.
 
-Компоненти оновлення:
+За оновлення відповідають ці файли.
 
 - `scripts/check-for-updates.sh` порівнює локальний коміт з `main` на GitHub.
 - `scripts/deploy.sh` підтягує код, збирає Docker-образ, перезапускає контейнер `devops-app` і чекає відповіді `/health`.
 - `systemd/devops-playground-update.service` запускає перевірку від `ssm-user`.
 - `systemd/devops-playground-update.timer` повторює перевірку приблизно щохвилини та вмикається після старту EC2.
 
-Команди для перевірки таймера й останнього деплою в Session Manager:
+Команди для перевірки таймера й останнього деплою в Session Manager
 
 ```bash
 systemctl status devops-playground-update.timer --no-pager
@@ -98,7 +141,7 @@ sudo docker ps
 curl http://localhost:8080/health
 ```
 
-Ручне оновлення контейнера на EC2:
+Ручне оновлення контейнера на EC2
 
 ```bash
 cd /home/ssm-user/devops
@@ -107,3 +150,8 @@ cd /home/ssm-user/devops
 
 Скрипти й systemd-файли зберігаються в Git, але встановлені unit-файли в `/etc/systemd/system/` живуть на самій EC2. Якщо Terraform створить **нову** машину замість поточної, Docker і таймер на ній потрібно буде налаштувати знову.
 
+
+</details>
+
+<p align="center"><img src="docs/nap.gif" width="360" alt="Кіт дрімає біля шахівниці"></p>
+<p align="center"><em>Ще одну лінію — і спати.</em></p>

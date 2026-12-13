@@ -1,69 +1,57 @@
-"""Tiny service for practicing deployment and operations."""
+"""Serve the Tempo React build and the DevOps lab endpoints."""
 
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
 
-
-PAGE = """<!doctype html>
-<html lang="uk">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DevOps Playground</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 12vh auto; padding: 0 24px; }
-    button { padding: 12px 18px; font: inherit; cursor: pointer; }
-    #result { margin-top: 20px; }
-  </style>
-</head>
-<body>
-  <h1>DevOps Playground</h1>
-  <p>Натисни кнопку, щоб перевірити сервер. Відкрий консоль браузера, щоб побачити HTTP-статус.</p>
-  <button id="check" type="button">Перевірити /health</button>
-  <p id="result" role="status"></p>
-  <script>
-    document.getElementById('check').addEventListener('click', async () => {
-      const result = document.getElementById('result');
-      try {
-        const response = await fetch('/health');
-        console.log(response.status);
-        result.textContent = `HTTP ${response.status}`;
-      } catch (error) {
-        console.error(error);
-        result.textContent = 'Немає з’єднання із сервером';
-      }
-    });
-  </script>
-</body>
-</html>
-"""
+WEB_DIR = Path(__file__).resolve().parent / "web" / "dist"
+CONTENT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".webp": "image/webp",
+    ".woff2": "font/woff2",
+    ".txt": "text/plain; charset=utf-8",
+}
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path == "/":
-            self.respond_html(PAGE)
-        elif self.path == "/health":
+        path = urlsplit(self.path).path
+        if path == "/health":
             self.respond(200, {"status": "ok"})
-        elif self.path == "/info":
+        elif path == "/info":
             self.respond(200, {"environment": os.getenv("APP_ENV", "local")})
         else:
+            self.serve_asset("index.html" if path == "/" else path[1:])
+
+    def serve_asset(self, name):
+        # The build contains only top-level files. Never expose the project tree.
+        asset = WEB_DIR / name
+        if name != asset.name or asset.suffix not in CONTENT_TYPES:
             self.respond(404, {"error": "not found"})
+            return
+        try:
+            body = asset.read_bytes()
+        except FileNotFoundError:
+            if name == "index.html":
+                self.respond(503, {"error": "Run npm ci and npm run build in web/"})
+            else:
+                self.respond(404, {"error": "not found"})
+            return
+        self.send_body(200, CONTENT_TYPES[asset.suffix], body)
 
     def respond(self, status, payload):
-        body = json.dumps(payload).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self.send_body(status, "application/json; charset=utf-8", json.dumps(payload).encode())
 
-    def respond_html(self, page):
-        body = page.encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
+    def send_body(self, status, content_type, body):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(body)
 
